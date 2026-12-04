@@ -87,19 +87,29 @@ jobs:
       - name: Build
         run: |
           cd net-snmp-5.9.4
-          # snmpd is the agent; snmpwalk is only needed by this test
-          make -j"$(nproc)" agent/snmpd apps/snmpwalk
+          # NOTE: build with a bare `make`. Asking make for a single target such
+          # as `agent/snmpd` falls back to make's builtin implicit rule, which
+          # does not set up the include path and dies with
+          #   fatal error: net-snmp/net-snmp-config.h: No such file or directory
+          # because that header is generated during the normal build.
+          make -j"$(nproc)"
           ./agent/snmpd --version
           ./apps/snmpwalk --version
 
       - name: Assert the ARP table module is compiled in
         run: |
           cd net-snmp-5.9.4
-          # the mibII/at module is what implements ipNetToMediaTable
-          echo "--- modules linked into snmpd ---"
-          strings agent/snmpd | grep -i "ipNetToMedia\|at_module\|mibII/at" | head -20 || true
-          strings agent/snmpd | grep -q "ipNetToMedia" && echo "OK: ipNetToMedia symbols present" \
-            || { echo "FAIL: ipNetToMedia symbols missing"; exit 1; }
+          echo "--- mibII/at object (implements ipNetToMediaTable) ---"
+          find . -name "at.o" -path "*mibII*" -o -name "at_linux.o" | head
+          # the legacy ARP table lives in mibII/at; the modern one in ip-mib
+          test -n "$(find . -name 'at.o' -path '*mibII*' | head -1)" \
+            && echo "OK: mibII/at compiled" \
+            || { echo "::error::mibII/at was not compiled"; exit 1; }
+          echo "--- ipNetToMedia symbols in snmpd ---"
+          strings agent/snmpd | grep -i "ipNetToMedia" | head -10 || true
+          strings agent/snmpd | grep -qi "ipNetToMedia" \
+            && echo "OK: ipNetToMedia symbols present" \
+            || { echo "::error::ipNetToMedia symbols missing"; exit 1; }
 
       - name: Start snmpd and walk the ARP table
         run: |

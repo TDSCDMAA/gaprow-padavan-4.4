@@ -45,6 +45,11 @@
 SNMPD_BIN=/usr/sbin/snmpd
 SNMPD_DIR=/etc/storage/snmp
 SNMPD_CONF=$SNMPD_DIR/snmpd.conf
+# net-snmp writes its runtime state to <persistent-directory>/snmpd.conf.
+# If that lands in the same directory as our config file it OVERWRITES the
+# config, which silently drops rocommunity and leaves the agent with
+# "no access control information configured". Keep them strictly apart.
+SNMPD_PERSIST=$SNMPD_DIR/persist
 SNMPD_PID=/var/run/snmpd.pid
 
 # ---- read config from nvram, with sane defaults -------------------------
@@ -133,7 +138,7 @@ start_snmpd() {
 
 	# Some builds of /var are a tmpfs that does not ship a run/ directory,
 	# and snmpd refuses to start when it cannot write its pidfile.
-	mkdir -p /var/run /var/net-snmp /var/lib/net-snmp 2>/dev/null
+	mkdir -p /var/run /var/net-snmp /var/lib/net-snmp "$SNMPD_PERSIST" 2>/dev/null
 
 	# Keep stderr: if snmpd dies immediately we want the reason in syslog,
 	# not silently swallowed by /dev/null.
@@ -209,7 +214,7 @@ status_snmpd() {
 # Run snmpd in the foreground so the actual error message is visible.
 debug_snmpd() {
 	write_conf
-	mkdir -p /var/run /var/net-snmp /var/lib/net-snmp 2>/dev/null
+	mkdir -p /var/run /var/net-snmp /var/lib/net-snmp "$SNMPD_PERSIST" 2>/dev/null
 	echo "config: $SNMPD_CONF"
 	echo "--- $SNMPD_CONF ---"
 	cat "$SNMPD_CONF"

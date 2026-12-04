@@ -122,7 +122,7 @@ configure:
 		--without-efence \
 		--without-rsaref \
 		--with-logfile=/var/log/snmpd.log \
-		--with-persistent-directory=/etc/storage/snmp \
+		--with-persistent-directory=/etc/storage/snmp/persist \
 		; \
 	)
 

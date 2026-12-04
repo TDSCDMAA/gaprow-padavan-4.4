@@ -69,6 +69,18 @@ nvram commit
 /usr/bin/snmpd.sh restart
 ```
 
+## 已知坑：agentaddress 必须写完整形式
+
+`agentaddress udp:161` 在 MI-R4A 上会报：
+
+```
+Error opening specified endpoint "udp:161"
+Server Exiting with code 1
+```
+
+改成 `udp:0.0.0.0:161` 就正常。本仓库的启动脚本已经用完整形式生成配置，无需手动处理。
+如果手工调试，务必也写完整形式。
+
 ## 自检
 
 ```sh

@@ -131,17 +131,46 @@ start_snmpd() {
 
 	write_conf
 
-	# -Lf <logfile>: log to file, not syslog
-	# -Lo:            log to stdout (we discard it)
-	# Start detached; snmpd daemonizes by default.
-	"$SNMPD_BIN" -c "$SNMPD_CONF" -p "$SNMPD_PID" -Lo >/dev/null 2>&1 &
+	# Some builds of /var are a tmpfs that does not ship a run/ directory,
+	# and snmpd refuses to start when it cannot write its pidfile.
+	mkdir -p /var/run /var/net-snmp /var/lib/net-snmp 2>/dev/null
 
-	# give it a moment, then verify
-	sleep 1
+	# Keep stderr: if snmpd dies immediately we want the reason in syslog,
+	# not silently swallowed by /dev/null.
+	ERRLOG=/tmp/snmpd.err
+	: > "$ERRLOG" 2>/dev/null
+
+	# -Lo: log to stdout, captured into $ERRLOG so a failure is not silent.
+	# Started with '&' on purpose: snmpd normally daemonizes by itself, but if
+	# this build ever fails to, running it in the foreground here would hang
+	# the whole boot sequence (autostart.sh would block).
+	"$SNMPD_BIN" -c "$SNMPD_CONF" -p "$SNMPD_PID" -Lo >"$ERRLOG" 2>&1 &
+
+	# give it time, then verify. snmpd registers the whole default MIB set
+	# before it daemonizes; on a 1100MHz MT7621 that can take a few seconds,
+	# so poll instead of a single 1s check (a 1s check reported false
+	# failures on slow boots).
+	i=0
+	while [ $i -lt 15 ]; do
+		if [ -n "$(pidof snmpd)" ]; then
+			break
+		fi
+		sleep 1
+		i=$((i + 1))
+	done
+
 	if [ -n "$(pidof snmpd)" ]; then
 		logger -t "snmpd" "started on port $SNMPD_PORT (config: $SNMPD_CONF)"
 	else
-		logger -t "snmpd" "failed to start, check $SNMPD_CONF"
+		logger -t "snmpd" "failed to start (config: $SNMPD_CONF)"
+		# push the actual error into syslog so 'logread | grep snmpd' shows it
+		if [ -s "$ERRLOG" ]; then
+			while read -r line; do
+				[ -n "$line" ] && logger -t "snmpd" "$line"
+			done < "$ERRLOG"
+		else
+			logger -t "snmpd" "no output; run: $0 debug"
+		fi
 	fi
 }
 
@@ -165,8 +194,27 @@ status_snmpd() {
 		echo "port:   $SNMPD_PORT"
 		echo "community: $RO_COMMUNITY"
 	else
-		echo "snmpd is not running"
+		echo "snmpd is NOT running"
+		echo "config: $SNMPD_CONF"
+		if [ -s /tmp/snmpd.err ]; then
+			echo "--- last error (/tmp/snmpd.err) ---"
+			tail -20 /tmp/snmpd.err
+		fi
+		echo "--- troubleshoot ---"
+		echo "  $0 debug          # run in foreground, see the real error"
+		echo "  netstat -lnup | grep $SNMPD_PORT"
 	fi
+}
+
+# Run snmpd in the foreground so the actual error message is visible.
+debug_snmpd() {
+	write_conf
+	mkdir -p /var/run /var/net-snmp /var/lib/net-snmp 2>/dev/null
+	echo "config: $SNMPD_CONF"
+	echo "--- $SNMPD_CONF ---"
+	cat "$SNMPD_CONF"
+	echo "--- running snmpd in foreground (Ctrl-C to quit) ---"
+	exec "$SNMPD_BIN" -c "$SNMPD_CONF" -f -Lo
 }
 
 case "$1" in
@@ -174,7 +222,8 @@ case "$1" in
 	stop)    stop_snmpd ;;
 	restart) stop_snmpd; sleep 1; start_snmpd ;;
 	status)  status_snmpd ;;
-	*)       echo "usage: $0 {start|stop|restart|status}"; exit 1 ;;
+	debug)   debug_snmpd ;;
+	*)       echo "usage: $0 {start|stop|restart|status|debug}"; exit 1 ;;
 esac
 
 exit 0

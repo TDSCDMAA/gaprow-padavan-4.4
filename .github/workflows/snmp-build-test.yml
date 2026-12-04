@@ -101,15 +101,16 @@ jobs:
           cd net-snmp-5.9.4
           echo "--- mibII/at object (implements ipNetToMediaTable) ---"
           find . -name "at.o" -path "*mibII*" -o -name "at_linux.o" | head
-          # the legacy ARP table lives in mibII/at; the modern one in ip-mib
+          # NOTE: do NOT grep the binary for "ipNetToMedia". The OID names are
+          # not compiled into snmpd - they come from MIB parsing at runtime -
+          # so a strings check produces a false negative. The object file plus
+          # the live snmpwalk below are the real evidence.
           test -n "$(find . -name 'at.o' -path '*mibII*' | head -1)" \
             && echo "OK: mibII/at compiled" \
             || { echo "::error::mibII/at was not compiled"; exit 1; }
-          echo "--- ipNetToMedia symbols in snmpd ---"
-          strings agent/snmpd | grep -i "ipNetToMedia" | head -10 || true
-          strings agent/snmpd | grep -qi "ipNetToMedia" \
-            && echo "OK: ipNetToMedia symbols present" \
-            || { echo "::error::ipNetToMedia symbols missing"; exit 1; }
+          test -n "$(find . -name 'at_linux.o' | head -1)" \
+            && echo "OK: mibII/data_access/at_linux compiled" \
+            || { echo "::error::at_linux was not compiled"; exit 1; }
 
       - name: Start snmpd and walk the ARP table
         run: |

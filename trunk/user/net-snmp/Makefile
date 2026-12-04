@@ -61,29 +61,22 @@ NS_LDFLAGS += -L$(STAGEDIR)/lib
 
 # Pre-answered configure cache entries for checks that cannot be probed
 # while cross compiling, plus the forced PCRE decision described above.
+#
+# KEEP THIS LIST MINIMAL. Every ac_cv_header_* = yes is a promise to the
+# compiler that the header exists on uClibc. Lying makes net-snmp include
+# headers that are not there and the build dies, e.g.
+#   ac_cv_header_sys_sockio_h=yes  ->  system.c: fatal error: sys/sockio.h
+# sys/sockio.h is a Solaris/BSD header and does not exist on uClibc.
+# Only preset what genuinely is un-probeable in a cross build.
 NS_CACHE = \
 	ac_cv_header_pcre_h=no \
 	ac_cv_header_regex_h=yes \
-	ac_cv_header_sys_socket_h=yes \
-	ac_cv_header_sys_sockio_h=yes \
-	ac_cv_header_sys_ioctl_h=yes \
-	ac_cv_header_sys_param_h=yes \
-	ac_cv_header_syslog_h=yes \
-	ac_cv_header_netinet_in_h=yes \
-	ac_cv_header_netinet_tcp_h=yes \
-	ac_cv_header_linux_ethtool_h=yes \
 	ac_cv_ETC_MNTTAB=/etc/mtab \
 	ac_cv_etype=int \
 	ac_cv_have_struct_sockaddr_storage=yes \
 	ac_cv_have_ss_family=yes \
 	ac_cv_func_getaddrinfo=yes \
-	ac_cv_func_gethostbyname=yes \
-	ac_cv_func_getifaddrs=yes \
-	ac_cv_func_if_nameindex=yes \
-	ac_cv_func_gethostname=yes \
-	ac_cv_func_sigaction=yes \
-	ac_cv_func_sigblock=no \
-	ac_cv_func_sigsetmask=no
+	ac_cv_func_gethostbyname=yes
 
 all: download_test extract_test config_test
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME)

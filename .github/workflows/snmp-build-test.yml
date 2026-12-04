@@ -63,7 +63,15 @@ jobs:
       - name: Configure with the SAME flags as trunk/user/net-snmp/Makefile
         run: |
           cd net-snmp-5.9.4
+          # keep this cache list identical to NS_CACHE in trunk/user/net-snmp/Makefile
           ac_cv_header_pcre_h=no \
+          ac_cv_header_regex_h=yes \
+          ac_cv_ETC_MNTTAB=/etc/mtab \
+          ac_cv_etype=int \
+          ac_cv_have_struct_sockaddr_storage=yes \
+          ac_cv_have_ss_family=yes \
+          ac_cv_func_getaddrinfo=yes \
+          ac_cv_func_gethostbyname=yes \
           CFLAGS="-Os -ffunction-sections -fdata-sections -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64" \
           LDFLAGS="-Wl,--gc-sections" \
           ./configure \

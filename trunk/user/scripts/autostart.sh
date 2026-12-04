@@ -95,3 +95,14 @@ if [ $(nvram get frpc_enable) = 1 ] ; then
 logger -t "自动启动" "正在启动frp client"
 /usr/bin/frp.sh start
 fi
+
+# net-snmp snmpd: exposes MIB-II including ipNetToMediaTable (1.3.6.1.2.1.4.22),
+# the ARP table, so an upstream SNMP layer-3 topology collector (e.g. iKuai
+# Q3000 "SNMP L3 discovery") can read the REAL MAC of hosts behind this router.
+# Enabled by default; disable with: nvram set snmpd_enable=0; nvram commit
+if [ -x /usr/bin/snmpd.sh ] ; then
+if [ "$(nvram get snmpd_enable)" != "0" ] ; then
+logger -t "自动启动" "正在启动snmpd"
+/usr/bin/snmpd.sh start
+fi
+fi
